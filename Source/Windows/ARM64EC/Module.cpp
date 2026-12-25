@@ -1062,6 +1062,15 @@ NTSTATUS ProcessInit() {
 
   FEXCore::Config::Set(FEXCore::Config::CONFIG_IS64BIT_MODE, "1");
 
+  // FEX on Wine runs as userspace emulation on bare hardware, not inside a
+  // hypervisor. Advertising the hypervisor CPUID bit and the 0x4000'0000
+  // vendor leaf makes some Windows anti-cheat and DRM treat the process as a
+  // virtual machine and refuse to run, where Rosetta - which reports bare
+  // metal - is accepted. Default to hiding it unless the user chose a value.
+  if (!FEXCore::Config::Exists(FEXCore::Config::CONFIG_HIDEHYPERVISORBIT)) {
+    FEXCore::Config::Set(FEXCore::Config::CONFIG_HIDEHYPERVISORBIT, "1");
+  }
+
   FEXCore::Profiler::Init("", "");
 
   SignalDelegator = fextl::make_unique<FEX::DummyHandlers::DummySignalDelegator>();
