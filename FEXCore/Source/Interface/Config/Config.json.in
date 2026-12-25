@@ -704,6 +704,15 @@
           "Should only be used for applications that have issues with this set."
         ]
       },
+      "HideHostProcessorName": {
+        "Type": "bool",
+        "Default": "false",
+        "AffectsCodeGen": "false",
+        "Desc": [
+          "Replaces the host CPU name in the x86 brand string leaves (80000002h-80000004h) with Rosetta's 'VirtualApple @ 2.50GHz' when set.",
+          "The ARM host name otherwise leaks through and marks the process as emulated; anti-cheat and DRM accept the Rosetta brand."
+        ]
+      },
       "StartupSleep": {
         "Type": "uint32",
         "Default": "0",

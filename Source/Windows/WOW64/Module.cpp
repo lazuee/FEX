@@ -971,6 +971,14 @@ void BTCpuProcessInit() {
     FEXCore::Config::Set(FEXCore::Config::CONFIG_HIDEHYPERVISORBIT, "1");
   }
 
+  // The x86 brand string otherwise carries the ARM host CPU name (e.g. "Apple
+  // Silicon"), which marks the process as non-x86 to anti-cheat and DRM. Rosetta
+  // reports "VirtualApple @ 2.50GHz" and is accepted; match it unless the user
+  // chose a value.
+  if (!FEXCore::Config::Exists(FEXCore::Config::CONFIG_HIDEHOSTPROCESSORNAME)) {
+    FEXCore::Config::Set(FEXCore::Config::CONFIG_HIDEHOSTPROCESSORNAME, "1");
+  }
+
   FEXCore::Profiler::Init("", "");
 
   SignalDelegator = fextl::make_unique<FEX::DummyHandlers::DummySignalDelegator>();

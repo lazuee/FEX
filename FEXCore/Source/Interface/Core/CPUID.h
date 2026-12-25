@@ -129,6 +129,7 @@ private:
   bool Hybrid {};
   uint32_t Cores {};
   FEX_CONFIG_OPT(HideHypervisorBit, HIDEHYPERVISORBIT);
+  FEX_CONFIG_OPT(HideHostProcessorName, HIDEHOSTPROCESSORNAME);
   FEX_CONFIG_OPT(JITFeatures, JITFEATURES);
 
   // XFEATURE_ENABLED_MASK
