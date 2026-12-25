@@ -621,6 +621,21 @@ static uint16_t GetX87StatusWord(const FEXCore::Core::CPUState& State) {
 // the thread's own words and the rest of each slot are kept then, since only emulated code changes them. With reduced
 // precision x87 the rest of a slot holds the integer a value was loaded from, which the x87 code checks against the
 // value before using it.
+// Diagnostic tracing for the agc anti-tamper single-step crash (throwaway debug branch). Writes straight to Wine's raw
+// debug output so the lines reach wine.log without turning on the engine-wide FEX log. The call sites below fire only on
+// single-step/trap-flag activity and rip==0, so this is near-silent in normal operation and does not distort timing.
+namespace {
+void AgcTrace(const fextl::string& Message) {
+  static int (*Out)(const char*) =
+    reinterpret_cast<int (*)(const char*)>(GetProcAddress(GetModuleHandleW(L"ntdll.dll"), "__wine_dbg_output"));
+  if (!Out) {
+    return;
+  }
+  const auto Output = fextl::fmt::format("AGC {:X} {}\n", GetCurrentThreadId(), Message);
+  Out(Output.c_str());
+}
+} // namespace
+
 static void LoadStateFromECContext(FEXCore::Core::InternalThreadState* Thread, CONTEXT& Context, bool FromECContext) {
   auto& State = Thread->CurrentFrame->State;
 
@@ -648,6 +663,9 @@ static void LoadStateFromECContext(FEXCore::Core::InternalThreadState* Thread, C
     State.gregs[FEXCore::X86State::REG_RSP] = Context.Rsp;
     State.gregs[FEXCore::X86State::REG_RBP] = Context.Rbp;
     CTX->SetFlagsFromCompactedEFLAGS(Thread, Context.EFlags);
+    if (Context.Rip == 0 || (Context.EFlags & (1U << FEXCore::X86State::RFLAG_TF_RAW_LOC))) {
+      AgcTrace(fextl::fmt::format("resume rip={:X} efl={:X} fromEC={}", Context.Rip, Context.EFlags, FromECContext));
+    }
   }
 
   if ((Context.ContextFlags & CONTEXT_SEGMENTS) == CONTEXT_SEGMENTS) {
@@ -768,6 +786,9 @@ static void ReconstructThreadState(FEXCore::Core::InternalThreadState* Thread, A
   auto& State = Thread->CurrentFrame->State;
 
   State.rip = CTX->RestoreRIPFromHostPC(Thread, Context.Pc);
+  if (State.rip == 0) {
+    AgcTrace(fextl::fmt::format("reconstruct->0 hostpc={:X}", Context.Pc));
+  }
   CTX->ReconstructX87State(Thread, Context.Pc, reinterpret_cast<const __uint128_t*>(Context.V), Context.Sp);
 
   // Spill all SRA GPRs
@@ -928,6 +949,9 @@ static void RaiseException(FEXCore::Core::InternalThreadState* Thread, const EXC
     }
   }
 
+  if (GuestRec.ExceptionCode == EXCEPTION_SINGLE_STEP || GuestContext.Pc == 0) {
+    AgcTrace(fextl::fmt::format("deliver code={:X} rip={:X} first={}", GuestRec.ExceptionCode, GuestContext.Pc, FirstChance));
+  }
   NtRaiseExceptionNative(&GuestRec, &GuestContext, FirstChance);
 }
 
