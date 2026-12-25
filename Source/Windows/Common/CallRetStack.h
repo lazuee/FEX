@@ -44,9 +44,15 @@ void DestroyThread(FEXCore::Core::InternalThreadState* Thread) {
 bool HandleAccessViolation(FEXCore::Core::InternalThreadState* Thread, uint64_t Address, uint64_t& CallRetSPReg) {
   auto CallRetStackInfo = GetInfoThread(Thread);
   if (Address >= CallRetStackInfo.AllocationBase && Address < CallRetStackInfo.AllocationEnd) {
-    LogMan::Msg::DFmt("Call-ret stack inbalance: {:X}", Address);
-    CallRetSPReg = CallRetStackInfo.DefaultLocation;
-    return true;
+    // Only a push or pop through the call-ret SP (stp [x25, #-16]! / ldp [x25]) is a shadow-stack overflow or underflow, so
+    // it lands within 16 bytes of the SP. The guest can also read the guard pages itself: they are in its memory map, and
+    // anti-tamper scanners that probe every mapped range touch them. Resetting the SP does not fix such a read, so it would
+    // fault here forever; it is an ordinary guest fault and must be delivered as one (StonkGuy EAC PoC patch 0023).
+    if (Address - (CallRetSPReg - 16) < 32) {
+      LogMan::Msg::DFmt("Call-ret stack inbalance: {:X}", Address);
+      CallRetSPReg = CallRetStackInfo.DefaultLocation;
+      return true;
+    }
   }
   return false;
 }
