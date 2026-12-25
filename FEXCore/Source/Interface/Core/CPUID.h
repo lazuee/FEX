@@ -42,8 +42,14 @@ public:
       return (this->*Handler)(Leaf);
     }
 
+    // The 0x4000'0000 range is where a hypervisor advertises itself. When the
+    // hypervisor bit (CPUID.01h:ECX[31]) is hidden the guest is told it runs on
+    // bare metal, so these leaves must disappear too; otherwise a direct query
+    // of 0x4000'0000 still returns the "FEXIFEXIEMU" signature and defeats the
+    // hiding. Fall through to Function_Reserved (all-zero), as a CPU with no
+    // hypervisor returns.
     constexpr uint32_t HypervisorBase = 0x4000'0000;
-    if (Function >= HypervisorBase && Function < (HypervisorBase + Hypervisor.size())) {
+    if (Function >= HypervisorBase && Function < (HypervisorBase + Hypervisor.size()) && !HideHypervisorBit()) {
       const auto Handler = Hypervisor[Function - HypervisorBase];
       return (this->*Handler)(Leaf);
     }

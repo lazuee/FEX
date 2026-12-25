@@ -707,7 +707,7 @@
         "Default": "false",
         "AffectsCodeGen": "false",
         "Desc": [
-          "Hides the hypervisor CPUID bit when set.",
+          "Hides the hypervisor CPUID bit (01h:ECX[31]) and the 0x40000000 hypervisor info leaves when set.",
           "Should only be used for applications that have issues with this set."
         ]
       },
